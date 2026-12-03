@@ -51,3 +51,27 @@ async function startBotForUser(userId) {
       await sock.sendMessage(from, { text: menu }, { quoted: m })
     }
     if (cmd === 'ping') await sock.sendMessage(from, { text: 'PONG! ⚡\nFM-HADI-MD ONLINE\nSpeed: Fast
+      if (cmd === 'alive') await sock.sendMessage(from, { text: 'FM-HADI-MD ONLINE ✅\nYour Bot is Working\nOwner: HADI' }, { quoted: m })
+    if (cmd === 'owner') await sock.sendMessage(from, { text: 'OWNER: HADI\nInstagram: @stfu_haadiw\nBot: FM-HADI-MD' }, { quoted: m })
+  })
+  return sock
+}
+
+app.get('/pair', async (req, res) => {
+  const number = req.query.number
+  if (!number) return res.json({ error: 'Please give ?number=923000000000' })
+  try {
+    const sock = await startBotForUser(number)
+    if (sock.authState.creds.registered) return res.json({ success: true, message: 'Already Connected' })
+    const code = await sock.requestPairingCode(number)
+    res.json({ success: true, number, pairing_code: code, message: 'Enter this code in WhatsApp > Linked Devices > Link with Phone Number' })
+  } catch (e) {
+    res.json({ success: false, error: e.message })
+  }
+})
+
+app.get('/', (req, res) => {
+  res.send(<h1>FM-HADI-MD MULTI BOT ONLINE</h1><p>To Get Pairing Code: /pair?number=923000000000</p><p>Active Bots: ${bots.size}</p>)
+})
+
+app.listen(PORT, () => console.log(MULTI BOT SERVER RUNNING ON PORT ${PORT}))
