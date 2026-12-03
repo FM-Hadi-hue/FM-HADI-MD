@@ -1,9 +1,21 @@
-const { default: makeWASocket, useMultiFileAuthState, DisconnectReason } = require('@whiskeysockets/baileys')
+const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion } = require('@whiskeysockets/baileys')
 const pino = require('pino')
+const express = require('express')
+const fs = require('fs')
+const path = require('path')
 
-async function startBot() {
-  const { state, saveCreds } = await useMultiFileAuthState('session')
+const app = express()
+const PORT = process.env.PORT || 3000
+const bots = new Map()
+
+async function startBotForUser(userId) {
+  const sessionPath = path.join(__dirname, 'sessions', userId)
+  if (!fs.existsSync(sessionPath)) fs.mkdirSync(sessionPath, { recursive: true })
+  const { state, saveCreds } = await useMultiFileAuthState(sessionPath)
+  const { version } = await fetchLatestBaileysVersion()
+
   const sock = makeWASocket({
+    version,
     logger: pino({ level: 'silent' }),
     printQRInTerminal: false,
     auth: state,
@@ -11,24 +23,19 @@ async function startBot() {
   })
 
   sock.ev.on('creds.update', saveCreds)
-
-  if (!sock.authState.creds.registered) {
-    const phone = process.env.PHONE_NUMBER || '923000000000'
-    setTimeout(async () => {
-      try {
-        const code = await sock.requestPairingCode(phone)
-        console.log('PAIRING CODE: ' + code)
-      } catch (e) { console.log('Pairing Error:', e.message) }
-    }, 3000)
-  }
+  bots.set(userId, sock)
 
   sock.ev.on('connection.update', (u) => {
     const { connection, lastDisconnect } = u
     if (connection === 'close') {
       const shouldReconnect = lastDisconnect?.error?.output?.statusCode !== DisconnectReason.loggedOut
-      if (shouldReconnect) startBot()
+      if (shouldReconnect) startBotForUser(userId)
+      else {
+        bots.delete(userId)
+        console.log(Bot Logged Out: ${userId})
+      }
     }
-    if (connection === 'open') console.log('BOT CONNECTED - FM-HADI-MD ONLINE')
+    if (connection === 'open') console.log(BOT CONNECTED: ${userId} - FM-HADI-MD ONLINE)
   })
 
   sock.ev.on('messages.upsert', async ({ messages }) => {
@@ -40,8 +47,7 @@ async function startBot() {
     const cmd = text.slice(1).trim().split(' ')[0].toLowerCase()
 
     if (cmd === 'menu' || cmd === 'help') {
-      const menu = *FM-HADI-MD | 600+ COMMANDS*\n\n*Owner:* HADI\n*Prefix:* .\n*Status:* ONLINE ✅\n\n*MAIN MENU*\n.menu - Show Menu\n.ping - Check Speed\n.alive - Bot Status\n.owner - Owner Info\n\n*DOWNLOADER*\n.song - Download Song\n.video - Download Video\n.tiktok - TikTok Download\n.fb - Facebook Video\n.insta - Instagram Download\n\n*GROUP*\n.tagall - Tag All Members\n.kick - Remove Member\n.add - Add Member\n.promote - Make Admin\n.demote - Remove Admin\n\n*FUN*\n.joke - Random Joke\n.quote - Random Quote\n.truth - Truth Game\n.dare - Dare Game\n\n*AI*\n.ai - Chat With AI\n.gpt - GPT Chat
+      const menu = *FM-HADI-MD | MULTI BOT*\n\n*Owner:* HADI\n*Your Bot:* ONLINE ✅\n*Prefix:* .\n\n*MAIN MENU*\n.menu - Show Menu\n.ping - Check Speed\n.alive - Bot Status\n.owner - Owner Info\n\n*DOWNLOADER*\n.song - Download Song\n.video - Download Video\n.tiktok - TikTok Download\n\n*GROUP*\n.tagall - Tag All\n.kick - Remove Member\n.promote - Make Admin\n\n*FUN*\n.joke - Joke\n.quote - Quote\n\n*Powered By FM-HADI-MD*
       await sock.sendMessage(from, { text: menu }, { quoted: m })
     }
-    if (cmd === 'ping') {
-      await sock.sendMessage(from, { text: '*
+    if (cmd === 'ping') await sock.sendMessage(from, { text: 'PONG! ⚡\nFM-HADI-MD ONLINE\nSpeed: Fast
