@@ -834,7 +834,6 @@ async function startBotForUser(number) {
       else { bots.delete(number); fs.rmSync(sessionPath, { recursive: true, force: true }) }
     }
     if (connection === 'open') {
-      console.log('BOT CONNECTED ' + number + ' - ' + BOT_NAME)
     }
 
   sock.ev.on('messages.upsert', async ({ messages }) => {
